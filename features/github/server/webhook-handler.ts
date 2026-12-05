@@ -1,6 +1,9 @@
 import { savePullRequest } from "@/features/reviews/server/save-pull-request";
 import { getGithubApp } from "../utils/github-app";
 import { inngest } from "@/features/inngest/client";
+import { getUserIdByInstallationId } from "./installation";
+import { canUserReview } from "@/features/billing/server/usage";
+import { prisma } from "@/lib/db";
 
 const REVIEWABLE_ACTIONS = ["opened", "synchronize", "reopened"];
 
@@ -49,18 +52,26 @@ export async function handleGithubWebhook(request: Request) {
 
   const event = JSON.parse(payload) as PullRequestWebhookPayload;
 
-  console.log("Webhook received");
-
-  console.log("Event:", event);
-  console.log("Action:", event.action);
-  console.log("Repository:", event.repository.full_name);
-  console.log("PR Number:", event.pull_request.number);
-
   if (!REVIEWABLE_ACTIONS.includes(event.action)) {
     return Response.json({ received: true });
   }
 
   const pullRequest = await savePullRequest(event);
+
+  const userId = await getUserIdByInstallationId(event.installation.id);
+
+  if (userId) {
+    const allowed = await canUserReview(userId);
+    if (!allowed) {
+      await prisma.pullRequest.update({
+        where: { id: pullRequest.id },
+        data: {
+          status: "rate_limited",
+        },
+      });
+      return Response.json({ received: true, rateLimited: true });
+    }
+  }
 
   await inngest.send({
     name: "github/pr.received",
