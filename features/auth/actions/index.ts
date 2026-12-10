@@ -51,6 +51,6 @@ export async function requireUnAuth(redirectTo = DEFAULT_AUTH_CALLBACK) {
   const session = await getServerSession();
 
   if (session) {
-    return redirectTo;
+    redirect(redirectTo);
   }
 }
