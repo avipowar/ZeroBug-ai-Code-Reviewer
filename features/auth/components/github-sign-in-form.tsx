@@ -1,8 +1,9 @@
 "use client";
+
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { useFormStatus } from "react-dom";
-import { signInWithGithub } from "../actions";
+import { authClient } from "@/lib/auth-client";
 
 export function GitHubIcon() {
   return (
@@ -12,37 +13,33 @@ export function GitHubIcon() {
   );
 }
 
-function SubmitButton() {
-  const { pending } = useFormStatus();
-
-  let buttonLabel = "Continue with GitHub";
-  let buttonIcon = <GitHubIcon />;
-
-  if (pending) {
-    buttonLabel = "Redirecting to GitHub…";
-    buttonIcon = <Spinner className="size-4" />;
-  }
-
-  return (
-    <Button type="submit" className={"w-full"} size={"lg"} disabled={pending}>
-      {buttonIcon}
-      {buttonLabel}
-    </Button>
-  );
-}
-
 type GithubSignInFormProps = {
   callbackUrl?: string;
 };
 
-export function GithubSignInForm({ callbackUrl }: GithubSignInFormProps) {
-  return (
-    <form action={signInWithGithub} className="w-full">
-      {callbackUrl ? (
-        <input type="hidden" name="callbackUrl" value={callbackUrl} />
-      ) : null}
+export function GithubSignInForm({
+  callbackUrl = "/dashboard",
+}: GithubSignInFormProps) {
+  const [pending, setPending] = useState(false);
 
-      <SubmitButton />
-    </form>
+  const handleSignIn = async () => {
+    setPending(true);
+    await authClient.signIn.social({
+      provider: "github",
+      callbackURL: callbackUrl,
+    });
+  };
+
+  return (
+    <Button
+      type="button"
+      onClick={handleSignIn}
+      className="w-full"
+      size="lg"
+      disabled={pending}
+    >
+      {pending ? <Spinner className="size-4" /> : <GitHubIcon />}
+      {pending ? "Redirecting to GitHub…" : "Continue with GitHub"}
+    </Button>
   );
 }
